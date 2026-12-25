@@ -18,6 +18,8 @@ const upload = multer({
 });
 
 router.post('/analyze', upload.single('resume'), async (req, res) => {
+    let parser;
+
     try {
         if (!req.file) {
             return res.status(400).json({
@@ -35,15 +37,14 @@ router.post('/analyze', upload.single('resume'), async (req, res) => {
             });
         }
 
-        const parser = new PDFParse({
+        parser = new PDFParse({
             data: req.file.buffer
         });
 
         const pdfData = await parser.getText();
+
         const resumeText = pdfData.text.toLowerCase();
         const jobText = jobDescription.toLowerCase();
-
-        await parser.destroy();
 
         const commonSkills = [
             'javascript',
@@ -65,17 +66,11 @@ router.post('/analyze', upload.single('resume'), async (req, res) => {
         ];
 
         const requiredSkills = commonSkills.filter(skill =>
-            new RegExp(
-                `(^|[^a-z0-9])${skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`,
-                'i'
-            ).test(jobText)
+            jobText.includes(skill)
         );
 
         const matchedSkills = requiredSkills.filter(skill =>
-            new RegExp(
-                `(^|[^a-z0-9])${skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`,
-                'i'
-            ).test(resumeText)
+            resumeText.includes(skill)
         );
 
         const missingSkills = requiredSkills.filter(
@@ -83,10 +78,12 @@ router.post('/analyze', upload.single('resume'), async (req, res) => {
         );
 
         const score = requiredSkills.length
-            ? Math.round((matchedSkills.length / requiredSkills.length) * 100)
+            ? Math.round(
+                (matchedSkills.length / requiredSkills.length) * 100
+            )
             : 0;
 
-        res.json({
+        return res.json({
             success: true,
             estimatedMatchScore: score,
             matchedSkills,
@@ -94,16 +91,21 @@ router.post('/analyze', upload.single('resume'), async (req, res) => {
             totalRequiredSkills: requiredSkills.length,
             suggestions: missingSkills.length
                 ? [`Consider developing these skills: ${missingSkills.join(', ')}`]
-                : ['Your resume mentions all the skills detected in the job description.']
+                : ['Your resume mentions all detected skills.']
         });
 
     } catch (error) {
         console.error('Resume analysis error:', error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            message: 'Unable to analyze the resume. Please check your PDF and try again.'
+            message: error.message
         });
+
+    } finally {
+        if (parser) {
+            await parser.destroy().catch(console.error);
+        }
     }
 });
 

@@ -1,4 +1,4 @@
-import ResumeAnalyzer from './pages/ResumeAnalyzer';
+import ResumeAnalyzer from './pages/ResumeAnalyzer.jsx';
 import React from 'react'
 import { Routes, Route } from 'react-router-dom'
 import MainLayout from './layouts/MainLayout'
